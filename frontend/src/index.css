@@ -1,0 +1,197 @@
+/* ============================================================================
+   frontend/src/index.css
+   Global styles + Tailwind directives + custom utilities
+   ============================================================================ */
+
+/* Import Google Fonts — Inter for UI, JetBrains Mono for code */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================================
+   BASE LAYER — Reset + global defaults
+   ============================================================================ */
+@layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    @apply text-ide-200;
+    font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-ide-850 text-ide-200;
+    margin: 0;
+    padding: 0;
+    height: 100vh;
+    overflow: hidden;  /* IDE layout — no page scroll */
+  }
+
+  #root {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Custom scrollbar — thin and dark */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-ide-800;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-ide-500 rounded-full;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-ide-400;
+  }
+
+  /* Selection highlight */
+  ::selection {
+    @apply bg-accent-700 text-white;
+  }
+}
+
+/* ============================================================================
+   COMPONENTS LAYER — Reusable class compositions
+   ============================================================================ */
+@layer components {
+
+  /* ── Glass card effect ── */
+  .glass-card {
+    @apply bg-ide-700/60 backdrop-blur-md border border-ide-500/30 rounded-xl;
+  }
+
+  /* ── Glowing border on focus/hover ── */
+  .glow-border {
+    @apply border border-accent-500/40 shadow-glow-blue;
+  }
+
+  /* ── IDE panel ── */
+  .ide-panel {
+    @apply bg-ide-800 border border-ide-500/20;
+  }
+
+  /* ── Primary button ── */
+  .btn-primary {
+    @apply inline-flex items-center gap-2 px-4 py-2 rounded-lg
+           bg-accent-600 hover:bg-accent-500
+           text-white font-medium text-sm
+           transition-all duration-200
+           hover:shadow-glow-blue hover:scale-[1.02]
+           active:scale-[0.98]
+           disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100;
+  }
+
+  /* ── Ghost button ── */
+  .btn-ghost {
+    @apply inline-flex items-center gap-2 px-4 py-2 rounded-lg
+           text-ide-300 hover:text-ide-100 hover:bg-ide-600/50
+           font-medium text-sm transition-all duration-200
+           active:scale-[0.98];
+  }
+
+  /* ── Danger button ── */
+  .btn-danger {
+    @apply inline-flex items-center gap-2 px-4 py-2 rounded-lg
+           bg-error-500/20 hover:bg-error-500/30
+           text-error-400 hover:text-error-300
+           border border-error-500/30
+           font-medium text-sm transition-all duration-200;
+  }
+
+  /* ── Success button ── */
+  .btn-success {
+    @apply inline-flex items-center gap-2 px-4 py-2 rounded-lg
+           bg-success-500/20 hover:bg-success-500/30
+           text-success-400 hover:text-success-300
+           border border-success-500/30
+           font-medium text-sm transition-all duration-200;
+  }
+
+  /* ── Tab button (editor tabs, panel tabs) ── */
+  .tab-btn {
+    @apply px-4 py-2 text-sm font-medium text-ide-400
+           hover:text-ide-200 border-b-2 border-transparent
+           transition-all duration-200;
+  }
+  .tab-btn.active {
+    @apply text-accent-400 border-accent-500;
+  }
+
+  /* ── Status badge ── */
+  .badge {
+    @apply inline-flex items-center gap-1 px-2 py-0.5
+           rounded-full text-xxs font-semibold uppercase tracking-wider;
+  }
+  .badge-success { @apply badge bg-success-500/20 text-success-400; }
+  .badge-error   { @apply badge bg-error-500/20   text-error-400;   }
+  .badge-warning { @apply badge bg-warning-500/20 text-warning-400; }
+  .badge-info    { @apply badge bg-accent-500/20  text-accent-400;  }
+  .badge-cache   { @apply badge bg-success-500/20 text-success-300; }
+  .badge-llm     { @apply badge bg-warning-500/20 text-warning-300; }
+
+  /* ── Code block inside markdown ── */
+  .prose-ide pre {
+    @apply bg-ide-900 border border-ide-500/30 rounded-lg p-4
+           font-mono text-sm overflow-x-auto;
+  }
+  .prose-ide code {
+    @apply font-mono text-accent-300 bg-ide-900/60
+           px-1.5 py-0.5 rounded text-sm;
+  }
+
+  /* ── Complexity badge ── */
+  .complexity-badge {
+    @apply font-mono font-bold text-sm px-3 py-1 rounded-lg;
+  }
+}
+
+/* ============================================================================
+   UTILITIES LAYER — Custom one-off utilities
+   ============================================================================ */
+@layer utilities {
+  /* Typing cursor animation for AI streaming effect */
+  .typing-cursor::after {
+    content: '▋';
+    animation: blink 1s step-start infinite;
+  }
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0; }
+  }
+
+  /* Gradient text */
+  .text-gradient-blue {
+    @apply bg-gradient-to-r from-accent-400 to-accent-300
+           bg-clip-text text-transparent;
+  }
+  .text-gradient-success {
+    @apply bg-gradient-to-r from-success-400 to-success-300
+           bg-clip-text text-transparent;
+  }
+
+  /* Shimmer loading skeleton */
+  .skeleton {
+    background: linear-gradient(
+      90deg,
+      theme('colors.ide.700') 25%,
+      theme('colors.ide.600') 50%,
+      theme('colors.ide.700') 75%
+    );
+    background-size: 200% 100%;
+    @apply animate-shimmer rounded;
+  }
+
+  /* No scrollbar utility */
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+}

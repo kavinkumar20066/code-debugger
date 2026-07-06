@@ -1,0 +1,156 @@
+# =============================================================================
+# docker-compose.yml — AI Code Debugger & Analysis Portal
+# =============================================================================
+#
+# Spins up three services:
+#
+#   1. postgres_db  — PostgreSQL 16 with pgvector extension.
+#                     pgvector adds `vector(384)` column type for storing
+#                     384-dimensional embeddings and doing cosine similarity
+#                     searches in SQL using the `<=>` operator.
+#
+#   2. backend      — FastAPI (Python) service. Handles:
+#                       - Code execution (sandboxed subprocess)
+#                       - AST complexity analysis (Tree-sitter)
+#                       - Embedding generation (all-MiniLM-L6-v2)
+#                       - pgvector cache lookup
+#                       - LLM calls (Gemini / OpenAI via LangChain)
+#
+#   3. frontend     — React + Vite app. The analysis portal UI.
+#
+# Usage:
+#   docker compose up --build        # First time (builds images)
+#   docker compose up                # Subsequent runs
+#   docker compose down -v           # Stop + wipe volumes
+# =============================================================================
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # SERVICE 1: PostgreSQL 16 + pgvector
+  # ---------------------------------------------------------------------------
+  # We use the official pgvector/pgvector image — PostgreSQL 16 with the
+  # pgvector extension pre-compiled and installed. This gives us the `vector`
+  # column type and <=> cosine distance operator without manual compilation.
+  # ---------------------------------------------------------------------------
+  postgres_db:
+    image: pgvector/pgvector:pg16
+    container_name: ai_debugger_postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-debugger_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-debugger_password}
+      POSTGRES_DB: ${POSTGRES_DB:-ai_debugger_db}
+
+    ports:
+      - "5432:5432"   # Expose to host for DB clients (DBeaver, psql, etc.)
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data              # Persist data
+      - ./backend/db/init.sql:/docker-entrypoint-initdb.d/init.sql  # Auto-run once
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-debugger_user} -d ${POSTGRES_DB:-ai_debugger_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+    networks:
+      - ai_debugger_net
+
+  # ---------------------------------------------------------------------------
+  # SERVICE 2: FastAPI Backend
+  # ---------------------------------------------------------------------------
+  # Waits for the database to pass its health check before starting.
+  # Hot-reload is enabled — code changes are reflected instantly.
+  # ---------------------------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ai_debugger_backend
+    restart: unless-stopped
+
+    env_file:
+      - .env   # Load all secrets from .env (never committed to git)
+
+    # Ensure containers can resolve external LLM endpoints even when the
+    # host's DNS is unreliable. Public DNS providers (Google / Cloudflare)
+    # are added here as fallbacks.
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+      - 1.1.1.1
+
+    # Bypass DNS resolution for Hugging Face API by using direct IP mapping
+    extra_hosts:
+      - "api-inference.huggingface.co:104.16.54.3"
+      - "huggingface.co:104.16.132.229"
+
+    environment:
+      # Override DB host to use the Docker service name (not localhost)
+      DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-debugger_user}:${POSTGRES_PASSWORD:-debugger_password}@postgres_db:5432/${POSTGRES_DB:-ai_debugger_db}"
+
+    ports:
+      - "8000:8000"   # FastAPI at http://localhost:8000
+
+    volumes:
+      - ./backend:/app   # Hot-reload: source changes reflect instantly
+
+    depends_on:
+      postgres_db:
+        condition: service_healthy   # Only start AFTER DB is ready
+
+    networks:
+      - ai_debugger_net
+
+  # ---------------------------------------------------------------------------
+  # SERVICE 3: React + Vite Frontend
+  # ---------------------------------------------------------------------------
+  # Vite dev server with Hot Module Replacement (HMR).
+  # UI changes appear instantly without page reload.
+  # ---------------------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ai_debugger_frontend
+    restart: unless-stopped
+
+    environment:
+      VITE_API_BASE_URL: "http://localhost:8000"
+
+    ports:
+      - "5173:5173"   # Vite dev server at http://localhost:5173
+
+    volumes:
+      - ./frontend:/app          # Hot Module Replacement
+      - /app/node_modules        # Preserve container node_modules
+
+    depends_on:
+      - backend
+
+    networks:
+      - ai_debugger_net
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+
+# =============================================================================
+# NAMED VOLUMES
+# =============================================================================
+volumes:
+  postgres_data:
+    driver: local
+
+# =============================================================================
+# NETWORKS
+# =============================================================================
+# All services share one private bridge network.
+# They reach each other by service name (e.g., "postgres_db", "backend").
+# =============================================================================
+networks:
+  ai_debugger_net:
+    driver: bridge
